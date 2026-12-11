@@ -1,0 +1,927 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Facturi</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+:root {
+  --bg: #141413; --surface: #1E1E1D; --ink: #F4F2ED; --ink-on: #161615; --cream: #F2EFE8;
+  --muted: #A3A09A; --line: #2E2E2C; --line-strong: #3C3C39;
+  --gaz: #F0A060; --gaz-bg: #392818; --curent: #6FA2F0; --curent-bg: #1C2842;
+  --intretinere: #B793F0; --intretinere-bg: #2D2243;
+  --ok: #8FD1A9; --ok-bg: #16291F; --warn: #F0C24A; --warn-bg: #3A2E12; --bad: #F0877E; --bad-bg: #341A18;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.45;
+  padding-top: max(24px, env(safe-area-inset-top, 0px)); padding-bottom: max(64px, env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+h1 { margin: 0; font-size: 30px; line-height: 1.1; font-weight: 700; letter-spacing: -0.02em; text-wrap: balance; }
+.sub { margin: 8px 0 0; color: var(--muted); }
+.num { font-variant-numeric: tabular-nums; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 8px 18px; border-radius: 14px; border: 1px solid var(--line-strong); background: transparent; color: var(--ink); font: inherit; font-weight: 500; cursor: pointer; text-decoration: none; }
+.btn.primary { background: var(--cream); border-color: var(--cream); color: var(--ink-on); font-weight: 600; }
+.btn.danger { border-color: var(--bad); color: var(--bad); }
+.btn.ghost { border-color: transparent; color: var(--muted); }
+.btn.small { min-height: 40px; padding: 6px 14px; }
+.btn[disabled] { opacity: 0.5; cursor: default; }
+.btn:has(.file:focus-visible), .btn:focus-visible, .pill:focus-visible, .drop:has(.file:focus-visible), input:focus-visible, select:focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }
+.file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+label.btn { position: relative; }
+.add { align-self: flex-start; }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: 16px; }
+
+.form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.form h2 { grid-column: 1 / -1; margin: 0; font-size: 20px; line-height: 1.2; font-weight: 700; }
+.pdf-block { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 14px; }
+.drop { position: relative; display: flex; flex-direction: column; gap: 2px; padding: 16px; border: 1px dashed var(--line-strong); border-radius: 16px; cursor: pointer; background: var(--bg); }
+.drop .d-title { font-weight: 600; overflow-wrap: anywhere; }
+.drop .d-sub { color: var(--muted); font-size: 13px; }
+.drop.has-file { border-style: solid; }
+.read { margin: -4px 0 0; font-size: 14px; color: var(--muted); }
+.read.ok { color: var(--ok); }
+.read.warn { color: var(--warn); }
+.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.field.wide, .water-block, .note-field { grid-column: 1 / -1; }
+.field label { font-size: 13px; color: var(--muted); }
+.field input, .field select { width: 100%; min-height: 46px; padding: 8px 14px; border-radius: 14px; border: 1px solid var(--line-strong); background: var(--bg); color: var(--ink); font: inherit; }
+.field .help { font-size: 12px; color: var(--muted); }
+.inline { display: grid; grid-template-columns: minmax(0, 1fr) 92px; gap: 8px; }
+.water-block { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.form-actions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+
+.stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.stat .l { color: var(--muted); font-size: 14px; }
+.stat .v { margin-top: 6px; font-size: 26px; line-height: 1.15; font-weight: 700; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.stat .s { margin-top: 4px; color: var(--muted); font-size: 14px; }
+
+.chart h2, .backup h2 { margin: 0; font-size: 20px; line-height: 1.2; font-weight: 700; }
+.legend { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 6px 16px; color: var(--muted); font-size: 14px; }
+.legend span { display: inline-flex; align-items: center; gap: 8px; }
+.legend i { width: 14px; height: 14px; border-radius: 4px; display: inline-block; }
+.bars { margin-top: 18px; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); height: 150px; border-bottom: 1px solid var(--line-strong); }
+.col { display: flex; justify-content: center; align-items: flex-end; height: 100%; }
+.bar { width: 10px; border-radius: 5px 5px 0 0; overflow: hidden; display: flex; flex-direction: column-reverse; }
+.seg.gaz { background: var(--gaz); } .seg.curent { background: var(--curent); } .seg.intretinere { background: var(--intretinere); }
+.months { margin-top: 8px; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); color: var(--muted); font-size: 11px; text-align: center; }
+.chart-empty { margin: 10px 0 0; color: var(--muted); font-size: 14px; }
+
+.pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.pill { min-height: 40px; padding: 8px 16px; border-radius: 999px; border: 1px solid var(--line-strong); background: transparent; color: var(--ink); font: inherit; cursor: pointer; }
+.pill[aria-pressed="true"] { background: var(--cream); border-color: var(--cream); color: var(--ink-on); font-weight: 500; }
+.row2 { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.year { min-height: 40px; padding: 6px 12px; border-radius: 14px; border: 1px solid var(--line-strong); background: var(--bg); color: var(--ink); font: inherit; }
+
+.msg { margin: 0; padding: 12px 14px; border-radius: 14px; background: var(--bad-bg); color: var(--bad); }
+.msg.ok { background: var(--ok-bg); color: var(--ok); }
+.note { margin: 0; padding: 12px 14px; border-radius: 14px; background: var(--warn-bg); color: var(--warn); }
+
+.list { display: flex; flex-direction: column; gap: 12px; }
+.empty { margin: 0; padding: 28px 16px; text-align: center; color: var(--muted); border: 1px dashed var(--line-strong); border-radius: 22px; }
+.bill { display: flex; flex-direction: column; gap: 10px; }
+.bill.busy { opacity: 0.65; }
+.bill-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.bill-head h3 { margin: 0; font-size: 18px; line-height: 1.2; font-weight: 700; }
+.amt { margin-left: auto; font-size: 18px; font-weight: 600; }
+.chip { display: inline-block; padding: 3px 14px; border-radius: 999px; font-size: 14px; font-weight: 600; }
+.chip.gaz { background: var(--gaz-bg); color: var(--gaz); }
+.chip.curent { background: var(--curent-bg); color: var(--curent); }
+.chip.intretinere { background: var(--intretinere-bg); color: var(--intretinere); }
+.st { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: var(--muted); }
+.badge { display: inline-block; padding: 3px 14px; border-radius: 999px; font-size: 14px; font-weight: 600; }
+.badge.paid { background: var(--ok-bg); color: var(--ok); }
+.badge.due { background: var(--warn-bg); color: var(--warn); }
+.badge.late { background: var(--bad-bg); color: var(--bad); }
+.bill .meta { margin: 0; color: var(--muted); }
+.bill-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.confirm { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; width: 100%; }
+
+.backup p { margin: 8px 0 0; color: var(--muted); font-size: 14px; }
+.backup .actions { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; }
+
+@media (max-width: 420px) { .form, .water-block { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: no-preference) { .bill, .btn, .pill { transition: opacity .15s, border-color .15s; } }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <h1>Facturi</h1>
+    <p class="sub">Pune aici fiecare factură primită pe WhatsApp, Messenger sau hârtie.</p>
+  </header>
+
+  <button type="button" class="btn primary add" id="toggle-form" aria-expanded="false" aria-controls="form">+ Adaugă factură</button>
+
+  <form class="card form" id="form" hidden autocomplete="off">
+    <h2 id="form-title">Factură nouă</h2>
+    <div class="pdf-block" id="pdf-block">
+      <label class="drop" id="drop" for="in-pdf">
+        <span class="d-title" id="drop-title">Încarcă factura PDF</span>
+        <span class="d-sub" id="drop-sub">Luna, suma și scadența se completează singure din factură.</span>
+        <input type="file" id="in-pdf" class="file" accept="application/pdf,.pdf">
+      </label>
+      <p class="read" id="read" aria-live="polite" hidden></p>
+    </div>
+    <div class="field wide">
+      <label for="in-cat">Categorie</label>
+      <select id="in-cat">
+        <option value="gaz">Gaz</option>
+        <option value="curent">Curent</option>
+        <option value="intretinere">Întreținere + apă</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="in-period">Luna facturii</label>
+      <input type="month" id="in-period" required>
+    </div>
+    <div class="field">
+      <label for="in-due">Scadență</label>
+      <input type="date" id="in-due">
+    </div>
+    <div class="field wide">
+      <label for="in-amount" id="amount-label">Sumă de plată (RON)</label>
+      <input type="text" id="in-amount" inputmode="decimal" enterkeyhint="done" placeholder="0,00" required>
+      <span class="help">Poți scrie și zecimalele: 245,30 sau 245.30</span>
+    </div>
+    <div class="water-block" id="water-block" hidden>
+      <div class="field">
+        <label for="in-bath">Apă baie (litri)</label>
+        <input type="text" id="in-bath" inputmode="decimal" placeholder="0">
+      </div>
+      <div class="field">
+        <label for="in-kitchen">Apă bucătărie (litri)</label>
+        <input type="text" id="in-kitchen" inputmode="decimal" placeholder="0">
+      </div>
+      <div class="field wide">
+        <label for="in-total">Total apă (litri)</label>
+        <input type="text" id="in-total" inputmode="decimal" placeholder="0">
+        <span class="help">Se calculează singur din baie + bucătărie. Îl poți schimba dacă hârtia administratoarei arată alt total.</span>
+      </div>
+    </div>
+    <div class="field">
+      <label for="in-provider">Furnizor (opțional)</label>
+      <input type="text" id="in-provider" placeholder="Ex: E.ON" maxlength="60">
+    </div>
+    <div class="field" id="cons-field">
+      <label for="in-cons">Consum (opțional)</label>
+      <div class="inline">
+        <input type="text" id="in-cons" inputmode="decimal" placeholder="0">
+        <select id="in-unit" aria-label="Unitate de măsură">
+          <option value="m3">m³</option>
+          <option value="kWh">kWh</option>
+        </select>
+      </div>
+    </div>
+    <div class="field note-field">
+      <label for="in-note">Notă (opțional)</label>
+      <input type="text" id="in-note" placeholder="Ex: Primită pe Messenger de la …" maxlength="120">
+    </div>
+    <div class="form-actions">
+      <button type="submit" class="btn primary" id="save">Salvează</button>
+      <button type="button" class="btn ghost" id="cancel">Renunță</button>
+    </div>
+  </form>
+
+  <section class="stats" id="stats" aria-live="polite"></section>
+
+  <section class="card chart" id="chart" aria-label="Cost pe luni"></section>
+
+  <div class="pills" id="cats" role="group" aria-label="Categorie"></div>
+  <div class="row2">
+    <div class="pills" id="status" role="group" aria-label="Stare"></div>
+    <select class="year" id="year" aria-label="An"></select>
+  </div>
+
+  <p class="msg" id="msg" role="alert" hidden></p>
+
+  <section class="list" id="list" aria-live="polite"></section>
+
+  <section class="card backup">
+    <h2>Copie de siguranță</h2>
+    <p>Facturile se salvează doar în acest browser, pe acest dispozitiv. Descarcă din când în când o copie, ca să nu le pierzi dacă ștergi datele browserului sau schimbi dispozitivul. Copia conține facturile, fără PDF-uri.</p>
+    <div class="actions">
+      <button type="button" class="btn" id="export">Descarcă copia</button>
+      <label class="btn">Încarcă o copie
+        <input type="file" id="import" class="file" accept="application/json,.json">
+      </label>
+    </div>
+  </section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+(function () {
+  var CATS = [
+    { key: 'gaz', name: 'Gaz' },
+    { key: 'curent', name: 'Curent' },
+    { key: 'intretinere', name: 'Întreținere + apă' }
+  ];
+  var MONTHS = ['ian', 'feb', 'mar', 'apr', 'mai', 'iun', 'iul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  var MONTH_NAMES = ['ianuarie', 'februarie', 'martie', 'aprilie', 'mai', 'iunie', 'iulie', 'august', 'septembrie', 'octombrie', 'noiembrie', 'decembrie'];
+  var WORKER = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  var KEY = 'facturi.v1';
+  var state = {
+    cat: 'all', status: 'all', year: String(new Date().getFullYear()),
+    bills: [], loaded: false, dbOk: null,
+    formOpen: false, editId: null, saving: false, reading: false, busy: {}, confirm: null
+  };
+  var assets = null, readToken = 0, totalDirty = false, unitTouched = false;
+  var nf2 = new Intl.NumberFormat('ro-RO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  var nf = new Intl.NumberFormat('ro-RO', { maximumFractionDigits: 2 });
+  var $ = function (id) { return document.getElementById(id); };
+
+  function h(tag, attrs) {
+    var el = document.createElement(tag);
+    var a = attrs || {};
+    Object.keys(a).forEach(function (k) {
+      var v = a[k];
+      if (v == null || v === false) return;
+      if (k === 'class') el.className = v;
+      else if (k.indexOf('on') === 0) el.addEventListener(k.slice(2), v);
+      else el.setAttribute(k, v === true ? '' : v);
+    });
+    for (var i = 2; i < arguments.length; i++) {
+      var kids = [].concat(arguments[i]);
+      for (var j = 0; j < kids.length; j++) {
+        var c = kids[j];
+        if (c == null || c === false) continue;
+        el.append(c.nodeType ? c : document.createTextNode(String(c)));
+      }
+    }
+    return el;
+  }
+
+  function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+  function money(n) { return nf2.format(Number(n) || 0) + ' lei'; }
+  function ymd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  function parseDay(s) { var p = String(s).split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function fmtDay(s) { return parseDay(s).toLocaleDateString('ro-RO', { day: 'numeric', month: 'short', year: 'numeric' }); }
+  function fmtPeriod(s) { var p = String(s).split('-'); return new Date(+p[0], +p[1] - 1, 1).toLocaleDateString('ro-RO', { month: 'long', year: 'numeric' }); }
+  function catName(k) { var c = CATS.filter(function (x) { return x.key === k; })[0]; return c ? c.name : k; }
+  function billYear(b) { return String(b.period || '').slice(0, 4); }
+  function validDay(s) {
+    if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+    var d = parseDay(s); return !isNaN(d) && ymd(d) === s;
+  }
+  function sum(list) { return list.reduce(function (s, b) { return s + (Number(b.amount) || 0); }, 0); }
+  function countText(n) { return n === 1 ? '1 factură' : n + ' facturi'; }
+
+  function parseAmount(raw) {
+    var s = String(raw || '').replace(/[^\d.,]/g, '');
+    if (!s) return NaN;
+    var lc = s.lastIndexOf(','), ld = s.lastIndexOf('.');
+    if (lc > -1 && ld > -1) {
+      var dec = lc > ld ? ',' : '.', th = dec === ',' ? '.' : ',';
+      s = s.split(th).join('').replace(dec, '.');
+    } else if (lc > -1) {
+      s = s.split(',').length > 2 ? s.split(',').join('') : s.replace(',', '.');
+    } else if (ld > -1) {
+      var parts = s.split('.');
+      if (parts.length > 2 || (parts.length === 2 && parts[1].length === 3)) s = parts.join('');
+    }
+    return parseFloat(s);
+  }
+  function parseLit(s) {
+    if (String(s || '').trim() === '') return NaN;
+    var n = parseAmount(s);
+    return n >= 0 ? n : NaN;
+  }
+  function fmtInput(n) { return n.toFixed(2).replace('.', ','); }
+  function fmtPlain(n) { return String(Math.round(n * 100) / 100).replace('.', ','); }
+
+  function showMsg(t, ok) { var m = $('msg'); m.textContent = t || ''; m.className = 'msg' + (ok ? ' ok' : ''); m.hidden = !t; }
+  function errText(e) {
+    var c = e && e.code;
+    if (c === 'quota_exceeded') return 'Spațiul de stocare din browser e plin. Șterge facturi vechi sau PDF-uri și încearcă din nou.';
+    if (c === 'nostore') return 'Browserul nu permite salvarea datelor aici (poate ești în modul privat).';
+    return 'Nu s-a putut salva. Încearcă din nou.';
+  }
+  function isPdf(f) { return f && (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)); }
+
+  /* ---------- stocare locală: facturi în localStorage ---------- */
+  function sortBills(list) {
+    return list.slice().sort(function (a, b) {
+      if (a.period !== b.period) return a.period < b.period ? 1 : -1;
+      return (b.createdAt || 0) - (a.createdAt || 0);
+    });
+  }
+  function loadBills() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      var a = raw ? JSON.parse(raw) : [];
+      return Array.isArray(a) ? a.filter(function (b) { return b && typeof b === 'object' && b.id; }) : [];
+    } catch (e) { return null; }
+  }
+  function commit(next) {
+    try { localStorage.setItem(KEY, JSON.stringify(next)); }
+    catch (e) { throw { code: e && e.name === 'QuotaExceededError' ? 'quota_exceeded' : 'nostore' }; }
+    state.bills = sortBills(next);
+  }
+  var db = {
+    add: function (body) { body.id = newId(); commit(state.bills.concat([body])); return body.id; },
+    update: function (id, patch) { commit(state.bills.map(function (b) { return b.id === id ? Object.assign({}, b, patch) : b; })); },
+    remove: function (id) { commit(state.bills.filter(function (b) { return b.id !== id; })); }
+  };
+
+  /* ---------- stocare locală: PDF-uri în IndexedDB ---------- */
+  function openIdb() {
+    return new Promise(function (res) {
+      try {
+        var r = indexedDB.open('facturi-pdf', 1);
+        r.onupgradeneeded = function () { r.result.createObjectStore('pdfs'); };
+        r.onsuccess = function () { res(r.result); };
+        r.onerror = function () { res(null); };
+        r.onblocked = function () { res(null); };
+      } catch (e) { res(null); }
+    });
+  }
+  function makeAssets(idb) {
+    function tx(mode, fn) {
+      return new Promise(function (res, rej) {
+        var t, req;
+        try { t = idb.transaction('pdfs', mode); req = fn(t.objectStore('pdfs')); }
+        catch (e) { rej({ code: 'idb' }); return; }
+        t.oncomplete = function () { res(req ? req.result : undefined); };
+        t.onerror = t.onabort = function () { rej({ code: t.error && t.error.name === 'QuotaExceededError' ? 'quota_exceeded' : 'idb' }); };
+      });
+    }
+    return {
+      upload: async function (file) {
+        var id = newId();
+        var buf = await file.arrayBuffer();
+        await tx('readwrite', function (st) { return st.put({ buf: buf, name: file.name, type: 'application/pdf' }, id); });
+        return { id: id };
+      },
+      get: async function (id) {
+        var r = await tx('readonly', function (st) { return st.get(id); });
+        return r ? new Blob([r.buf], { type: 'application/pdf' }) : null;
+      },
+      delete: function (id) { return tx('readwrite', function (st) { return st.delete(id); }); }
+    };
+  }
+
+  async function openPdf(b) {
+    var w = null;
+    try { w = window.open('', '_blank'); } catch (e) {}
+    try {
+      var blob = await assets.get(b.pdfId);
+      if (!blob) { if (w) w.close(); showMsg('PDF-ul nu mai e pe acest dispozitiv.'); return; }
+      var url = URL.createObjectURL(blob);
+      if (w) w.location.href = url;
+      else { var a = h('a', { href: url, download: b.pdfName || 'factura.pdf' }); document.body.append(a); a.click(); a.remove(); }
+      setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+    } catch (e) { if (w) w.close(); showMsg('Nu am putut deschide PDF-ul.'); }
+  }
+
+  /* ---------- afișare ---------- */
+  function yearsList() {
+    var set = {}; set[String(new Date().getFullYear())] = 1; set[state.year] = 1;
+    state.bills.forEach(function (b) { var y = billYear(b); if (/^\d{4}$/.test(y)) set[y] = 1; });
+    return Object.keys(set).sort().reverse();
+  }
+
+  function renderStats() {
+    var box = $('stats'); box.replaceChildren();
+    function stat(l, v, s) { return h('div', { class: 'card stat' }, h('div', { class: 'l' }, l), h('div', { class: 'v num' }, v), s ? h('div', { class: 's' }, s) : null); }
+    var yb = state.bills.filter(function (b) { return billYear(b) === state.year; });
+    var unpaid = state.bills.filter(function (b) { return !b.paid; });
+    box.append(
+      stat('De plătit acum', money(sum(unpaid)), unpaid.length ? countText(unpaid.length) : 'Totul e la zi'),
+      stat('Total ' + state.year, money(sum(yb)), yb.length ? countText(yb.length) : 'nicio factură')
+    );
+    CATS.forEach(function (c) {
+      box.append(stat(c.name + ' ' + state.year, money(sum(yb.filter(function (b) { return b.category === c.key; })))));
+    });
+  }
+
+  function renderChart() {
+    var box = $('chart'); box.replaceChildren();
+    var per = [];
+    for (var i = 0; i < 12; i++) per.push({ gaz: 0, curent: 0, intretinere: 0 });
+    state.bills.forEach(function (b) {
+      if (billYear(b) !== state.year) return;
+      var m = parseInt(String(b.period).slice(5, 7), 10) - 1;
+      if (m >= 0 && m < 12 && per[m][b.category] != null) per[m][b.category] += Number(b.amount) || 0;
+    });
+    var max = 0;
+    per.forEach(function (p) { max = Math.max(max, p.gaz + p.curent + p.intretinere); });
+    var bars = h('div', { class: 'bars' });
+    per.forEach(function (p, i) {
+      var total = p.gaz + p.curent + p.intretinere;
+      var label = MONTHS[i] + ': ' + money(total);
+      var col = h('div', { class: 'col', title: label, 'aria-label': label });
+      if (total > 0 && max > 0) {
+        var bar = h('div', { class: 'bar', style: 'height:' + (total / max * 100) + '%' });
+        ['gaz', 'curent', 'intretinere'].forEach(function (k) {
+          if (p[k] > 0) bar.append(h('div', { class: 'seg ' + k, style: 'flex:' + p[k] + ' 1 0%' }));
+        });
+        col.append(bar);
+      }
+      bars.append(col);
+    });
+    box.append(
+      h('h2', null, 'Cost pe luni, ' + state.year),
+      h('div', { class: 'legend' },
+        CATS.map(function (c) { return h('span', null, h('i', { style: 'background:var(--' + c.key + ')' }), c.name); })),
+      bars,
+      h('div', { class: 'months' }, MONTHS.map(function (m) { return h('span', null, m); })),
+      max === 0 ? h('p', { class: 'chart-empty' }, 'Nicio factură în ' + state.year + '.') : null
+    );
+  }
+
+  function renderFilters() {
+    var cats = $('cats'); cats.replaceChildren();
+    [{ key: 'all', name: 'Toate' }].concat(CATS).forEach(function (c) {
+      cats.append(h('button', { type: 'button', class: 'pill', 'aria-pressed': state.cat === c.key ? 'true' : 'false', onclick: function () { selectCat(c.key); } }, c.name));
+    });
+    var st = $('status'); st.replaceChildren();
+    [['all', 'Toate stările'], ['unpaid', 'De plătit'], ['paid', 'Plătite']].forEach(function (s) {
+      st.append(h('button', { type: 'button', class: 'pill', 'aria-pressed': state.status === s[0] ? 'true' : 'false', onclick: function () { state.status = s[0]; state.confirm = null; renderFilters(); renderList(); } }, s[1]));
+    });
+    var sel = $('year'); sel.replaceChildren();
+    yearsList().forEach(function (y) { sel.append(h('option', { value: y }, y)); });
+    sel.value = state.year;
+  }
+
+  function badgeFor(b) {
+    if (b.paid) return h('span', { class: 'badge paid' }, b.paidAt ? 'Plătită pe ' + fmtDay(b.paidAt) : 'Plătită');
+    if (b.due && b.due < ymd(new Date())) return h('span', { class: 'badge late' }, 'Scadență depășită: ' + fmtDay(b.due));
+    return h('span', { class: 'badge due' }, b.due ? 'De plătit până la ' + fmtDay(b.due) : 'De plătit');
+  }
+
+  function detailLine(b) {
+    var parts = [];
+    if (b.provider) parts.push(b.provider);
+    if (b.category === 'intretinere') {
+      var tot = b.litersTotal != null ? b.litersTotal : (Number(b.litersBath) || 0) + (Number(b.litersKitchen) || 0);
+      parts.push('Baie ' + nf.format(Number(b.litersBath) || 0) + ' l');
+      parts.push('Bucătărie ' + nf.format(Number(b.litersKitchen) || 0) + ' l');
+      parts.push('Total apă ' + nf.format(Number(tot) || 0) + ' l');
+    } else if (Number(b.consumption) > 0) {
+      parts.push(nf.format(Number(b.consumption)) + ' ' + (b.unit === 'kWh' ? 'kWh' : 'm³'));
+    }
+    return parts.join(' · ');
+  }
+
+  function billEl(b) {
+    var busy = !!state.busy[b.id];
+    var water = b.category === 'intretinere';
+    var detail = detailLine(b);
+    var actions = [];
+    if (state.confirm === b.id) {
+      actions.push(h('div', { class: 'confirm' },
+        h('span', null, 'Ștergi factura definitiv?'),
+        h('button', { type: 'button', class: 'btn danger small', onclick: function () { removeBill(b); } }, 'Da, șterge'),
+        h('button', { type: 'button', class: 'btn ghost small', onclick: function () { state.confirm = null; renderList(); } }, 'Nu')));
+    } else {
+      if (!water && b.pdfId && assets) actions.push(h('button', { type: 'button', class: 'btn', onclick: function () { openPdf(b); } }, 'Vezi factura'));
+      else if (!water && assets) actions.push(h('label', { class: 'btn' }, 'Atașează PDF',
+        h('input', { type: 'file', class: 'file', accept: 'application/pdf,.pdf', disabled: busy, onchange: function (e) { attach(b, e.target.files[0]); } })));
+      actions.push(h('button', { type: 'button', class: b.paid ? 'btn' : 'btn primary', disabled: busy, onclick: function () { togglePaid(b); } }, b.paid ? 'Anulează plata' : 'Marchează plătită'));
+      actions.push(h('button', { type: 'button', class: 'btn', disabled: busy, onclick: function () { startEdit(b); } }, 'Editează'));
+      actions.push(h('button', { type: 'button', class: 'btn danger', disabled: busy, onclick: function () { state.confirm = b.id; renderList(); } }, 'Șterge'));
+    }
+    return h('article', { class: 'card bill' + (busy ? ' busy' : '') },
+      h('div', { class: 'bill-head' },
+        h('span', { class: 'chip ' + b.category }, catName(b.category)),
+        h('h3', null, fmtPeriod(b.period)),
+        h('div', { class: 'amt num' }, money(b.amount))),
+      h('div', { class: 'st' }, badgeFor(b)),
+      detail ? h('p', { class: 'meta' }, detail) : null,
+      b.note ? h('p', { class: 'meta' }, b.note) : null,
+      h('div', { class: 'bill-actions' }, actions));
+  }
+
+  function renderList() {
+    var box = $('list'); box.replaceChildren();
+    if (state.dbOk === false) {
+      box.append(h('p', { class: 'note' }, 'Browserul nu permite salvarea datelor în această pagină. Dacă ești în modul privat, deschide fișierul într-o fereastră normală.'));
+      return;
+    }
+    var items = state.bills.filter(function (b) {
+      if (billYear(b) !== state.year) return false;
+      if (state.cat !== 'all' && b.category !== state.cat) return false;
+      if (state.status === 'unpaid' && b.paid) return false;
+      if (state.status === 'paid' && !b.paid) return false;
+      return true;
+    });
+    if (!items.length) {
+      var filtered = state.cat !== 'all' || state.status !== 'all';
+      box.append(h('p', { class: 'empty' }, filtered
+        ? 'Nicio factură pentru filtrele alese în ' + state.year + '.'
+        : 'Nicio factură în ' + state.year + ' încă. Apasă „Adaugă factură”: la gaz și curent încarci PDF-ul și restul se completează singur.'));
+      return;
+    }
+    items.forEach(function (b) { box.append(billEl(b)); });
+  }
+
+  function renderChrome() {
+    $('form').hidden = !state.formOpen;
+    $('toggle-form').setAttribute('aria-expanded', state.formOpen ? 'true' : 'false');
+    $('toggle-form').disabled = state.dbOk === false;
+    $('in-pdf').disabled = !assets;
+    $('save').disabled = state.saving || state.reading;
+  }
+
+  function render() { renderStats(); renderChart(); renderFilters(); renderList(); renderChrome(); }
+
+  function selectCat(k) {
+    state.cat = k; state.confirm = null; showMsg('');
+    try { var hs = k === 'all' ? 'toate' : k; if (location.hash !== '#' + hs) history.replaceState(null, '', '#' + hs); } catch (e) {}
+    renderFilters(); renderList();
+  }
+  $('year').addEventListener('change', function () { state.year = this.value; state.confirm = null; renderStats(); renderChart(); renderList(); });
+
+  function setBusy(id, v) { if (v) state.busy[id] = true; else delete state.busy[id]; renderList(); }
+  function today() { return ymd(new Date()); }
+
+  /* ---------- acțiuni pe facturi ---------- */
+  function togglePaid(b) {
+    if (state.busy[b.id]) return;
+    showMsg('');
+    try { db.update(b.id, { paid: !b.paid, paidAt: b.paid ? null : today() }); }
+    catch (e) { showMsg(errText(e)); }
+    render();
+  }
+
+  async function attach(b, file) {
+    if (!file || !assets || state.busy[b.id]) return;
+    showMsg('');
+    if (!isPdf(file)) { showMsg('Poți atașa doar fișiere PDF.'); renderList(); return; }
+    setBusy(b.id, true);
+    try {
+      var up = await assets.upload(file);
+      var old = b.pdfId;
+      db.update(b.id, { pdfId: up.id, pdfName: file.name });
+      if (old && old !== up.id) { try { await assets.delete(old); } catch (e) {} }
+    } catch (e) { showMsg(errText(e)); }
+    delete state.busy[b.id]; render();
+  }
+
+  async function removeBill(b) {
+    if (state.busy[b.id]) return;
+    showMsg(''); state.confirm = null;
+    try {
+      db.remove(b.id);
+      if (b.pdfId && assets) { try { await assets.delete(b.pdfId); } catch (e) {} }
+      if (state.editId === b.id) closeForm();
+    } catch (e) { showMsg(errText(e)); }
+    render();
+  }
+
+  /* ---------- citirea facturii (local, fără AI) ---------- */
+  function setRead(text, kind) {
+    var el = $('read');
+    el.textContent = text || '';
+    el.className = 'read' + (kind ? ' ' + kind : '');
+    el.hidden = !text;
+  }
+  function resetDrop() {
+    var cur = state.editId ? state.bills.filter(function (b) { return b.id === state.editId; })[0] : null;
+    $('drop').classList.toggle('has-file', !!(cur && cur.pdfId));
+    if (!assets && state.dbOk !== null) { $('drop-title').textContent = 'Atașarea PDF nu e disponibilă'; $('drop-sub').textContent = 'Completează manual datele.'; }
+    else if (cur && cur.pdfId) { $('drop-title').textContent = 'Factură atașată' + (cur.pdfName ? ': ' + cur.pdfName : ''); $('drop-sub').textContent = 'Apasă ca să o înlocuiești cu alt PDF.'; }
+    else { $('drop-title').textContent = 'Încarcă factura PDF'; $('drop-sub').textContent = 'Luna, suma și scadența se completează singure din factură.'; }
+    setRead('');
+  }
+
+  function withTimeout(p, ms) {
+    return new Promise(function (res, rej) {
+      var t = setTimeout(function () { rej({ code: 'timeout' }); }, ms);
+      p.then(function (v) { clearTimeout(t); res(v); }, function (e) { clearTimeout(t); rej(e); });
+    });
+  }
+
+  async function pdfExtract(file) {
+    var lib = window.pdfjsLib;
+    if (!lib) throw { code: 'nolib' };
+    lib.GlobalWorkerOptions.workerSrc = WORKER;
+    var buf = await file.arrayBuffer();
+    var doc = await lib.getDocument({ data: buf }).promise;
+    var text = '';
+    try {
+      var pages = Math.min(doc.numPages, 4);
+      for (var p = 1; p <= pages; p++) {
+        var page = await doc.getPage(p);
+        var tc = await page.getTextContent();
+        text += tc.items.map(function (i) { return i.str; }).join(' ') + '\n';
+      }
+    } finally { try { doc.destroy(); } catch (e) {} }
+    return text.replace(/[ \t]+/g, ' ').trim();
+  }
+
+  function norm(s) {
+    return String(s).normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ');
+  }
+  function toYmd(d, m, y) {
+    y = +y; if (y < 100) y += 2000;
+    var s = y + '-' + String(+m).padStart(2, '0') + '-' + String(+d).padStart(2, '0');
+    return validDay(s) ? s : null;
+  }
+  var DATE_RE = /(\d{1,2})\s?[./-]\s?(\d{1,2})\s?[./-]\s?(\d{4}|\d{2})(?!\d)/g;
+  function datesIn(s) {
+    var out = [], m; DATE_RE.lastIndex = 0;
+    while ((m = DATE_RE.exec(s))) { var v = toYmd(m[1], m[2], m[3]); if (v) out.push(v); }
+    return out;
+  }
+  function after(t, re, len) {
+    var out = [], m, g = new RegExp(re.source, 'g');
+    while ((m = g.exec(t))) out.push(t.slice(m.index + m[0].length, m.index + m[0].length + len));
+    return out;
+  }
+
+  function extractFields(raw) {
+    var t = norm(raw);
+    var r = {};
+
+    // categorie
+    var g = (t.match(/gaze naturale|gaz natural/g) || []).length * 3 + (t.match(/\b(m3|mc)\b/g) || []).length;
+    var c = (t.match(/energie electrica|energie activa|energiei electrice/g) || []).length * 3;
+    if (g > c && g > 0) r.category = 'gaz'; else if (c > 0) r.category = 'curent';
+
+    // suma de plată
+    var amountLabels = [/total\s*de\s*plata/, /suma\s*de\s*plata/, /total\s*factura\s*curenta/, /total\s*factura/, /total\s*general/, /rest\s*de\s*plata/, /de\s*plata/];
+    var MONEY = /(\d{1,3}(?:[.\s]\d{3})+[.,]\d{2}|\d+[.,]\d{2})(?!\d)/;
+    outer: for (var i = 0; i < amountLabels.length; i++) {
+      var wins = after(t, amountLabels[i], 120);
+      for (var j = 0; j < wins.length; j++) {
+        var w = wins[j].replace(DATE_RE, ' ');
+        var mm = w.match(MONEY);
+        if (mm) { var n = parseAmount(mm[1]); if (n > 0) { r.amount = n; break outer; } }
+      }
+    }
+
+    // scadență
+    var dueLabels = [/scaden[tț]/, /data\s*limita/, /termen\s*(limita\s*)?de\s*plata/, /platibil\s*pana\s*la/];
+    for (i = 0; i < dueLabels.length && !r.due; i++) {
+      var dw = after(t, dueLabels[i], 70);
+      for (j = 0; j < dw.length; j++) { var ds = datesIn(dw[j]); if (ds.length) { r.due = ds[0]; break; } }
+    }
+
+    // luna facturii
+    var pw = after(t, /perioad[ae]\s*(de\s*)?(facturare|facturata|consum)/, 120);
+    for (j = 0; j < pw.length && !r.period; j++) {
+      var pd = datesIn(pw[j]);
+      if (pd.length) r.period = pd[Math.min(1, pd.length - 1)].slice(0, 7);
+    }
+    if (!r.period) {
+      var mn = t.match(new RegExp('\\b(' + MONTH_NAMES.join('|') + ')\\s+(20\\d{2})\\b'));
+      if (mn) r.period = mn[2] + '-' + String(MONTH_NAMES.indexOf(mn[1]) + 1).padStart(2, '0');
+    }
+    if (!r.period) {
+      var iw = after(t, /data\s*(emiterii|emitere|facturii|facturare)/, 60);
+      for (j = 0; j < iw.length && !r.period; j++) { var id2 = datesIn(iw[j]); if (id2.length) r.period = id2[0].slice(0, 7); }
+    }
+
+    // furnizor
+    var PROV = [[/\be\.?\s?on\b/, 'E.ON'], [/\bengie\b/, 'Engie'], [/\bhidroelectrica\b/, 'Hidroelectrica'], [/\belectrica\s*(furnizare|s\.?a\.?)/, 'Electrica'],
+      [/\benel\b/, 'Enel'], [/\bppc\b/, 'PPC'], [/\bcez\b/, 'CEZ'], [/\bpremier energy\b/, 'Premier Energy'], [/\bnova power/, 'Nova Power'],
+      [/\bdigi\b/, 'Digi'], [/\btinmar\b/, 'Tinmar'], [/\bmvm\b/, 'MVM'], [/\bcez vanzare\b/, 'CEZ']];
+    for (i = 0; i < PROV.length; i++) if (PROV[i][0].test(t)) { r.provider = PROV[i][1]; break; }
+
+    // consum
+    var cw = after(t, /consum/, 80);
+    for (j = 0; j < cw.length && r.consumption == null; j++) {
+      var cm = cw[j].replace(DATE_RE, ' ').match(/(\d[\d.,]*)\s*(kwh|m3|mc)\b/);
+      if (cm) { var cv = parseAmount(cm[1]); if (cv > 0) { r.consumption = cv; r.unit = cm[2] === 'kwh' ? 'kWh' : 'm3'; } }
+    }
+    return r;
+  }
+
+  async function readInvoice(file) {
+    var token = ++readToken;
+    state.reading = true; renderChrome();
+    setRead('Citesc factura…');
+    try {
+      var text = await withTimeout(pdfExtract(file), 25000);
+      if (token !== readToken) return;
+      if (text.length < 40) throw { code: 'noscan' };
+      applyExtracted(extractFields(text));
+    } catch (e) {
+      if (token !== readToken) return;
+      var c = e && e.code;
+      if (c === 'nolib') setRead('Citirea automată are nevoie de internet. Completează manual.', 'warn');
+      else if (c === 'noscan') setRead('Factura pare scanată și nu o pot citi. Completează manual.', 'warn');
+      else setRead('Nu am putut citi factura. Completează manual.', 'warn');
+    } finally {
+      if (token === readToken) { state.reading = false; renderChrome(); }
+    }
+  }
+
+  function applyExtracted(r) {
+    r = r && typeof r === 'object' ? r : {};
+    var found = 0;
+    if (r.category === 'gaz' || r.category === 'curent') { $('in-cat').value = r.category; syncFormCat(); }
+    if (typeof r.period === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(r.period)) { $('in-period').value = r.period; found++; }
+    if (isFinite(r.amount) && r.amount > 0) { $('in-amount').value = fmtInput(r.amount); found++; }
+    if (validDay(r.due)) { $('in-due').value = r.due; found++; }
+    if (r.provider) $('in-provider').value = r.provider;
+    if (isFinite(r.consumption) && r.consumption > 0) {
+      $('in-cons').value = fmtPlain(r.consumption);
+      if (r.unit === 'm3' || r.unit === 'kWh') { $('in-unit').value = r.unit; unitTouched = true; }
+    }
+    if (found === 3) setRead('Am completat luna, suma și scadența din factură. Verifică-le înainte să salvezi.', 'ok');
+    else if (found > 0) setRead('Am găsit doar o parte din date. Verifică și completează ce lipsește.', 'warn');
+    else setRead('Nu am găsit datele în factură. Completează manual.', 'warn');
+  }
+
+  /* ---------- formular ---------- */
+  function syncFormCat() {
+    var cat = $('in-cat').value;
+    var w = cat === 'intretinere';
+    $('pdf-block').hidden = w;
+    $('water-block').hidden = !w;
+    $('cons-field').hidden = w;
+    $('amount-label').textContent = w ? 'Total de plată (RON)' : 'Sumă de plată (RON)';
+    $('form-title').textContent = state.editId ? (w ? 'Editează luna' : 'Editează factura') : (w ? 'Lună nouă: întreținere + apă' : 'Factură nouă');
+    if (!unitTouched) $('in-unit').value = cat === 'curent' ? 'kWh' : 'm3';
+    if (w) { readToken++; state.reading = false; $('in-pdf').value = ''; resetDrop(); }
+    renderChrome();
+  }
+  function autoTotal() {
+    if (totalDirty) return;
+    var b = parseLit($('in-bath').value), k = parseLit($('in-kitchen').value);
+    if (!isFinite(b) && !isFinite(k)) { $('in-total').value = ''; return; }
+    $('in-total').value = fmtPlain((isFinite(b) ? b : 0) + (isFinite(k) ? k : 0));
+  }
+  $('in-bath').addEventListener('input', autoTotal);
+  $('in-kitchen').addEventListener('input', autoTotal);
+  $('in-total').addEventListener('input', function () { totalDirty = this.value.trim() !== ''; if (!totalDirty) autoTotal(); });
+  $('in-cat').addEventListener('change', syncFormCat);
+  $('in-unit').addEventListener('change', function () { unitTouched = true; });
+  $('in-amount').addEventListener('blur', function () { var n = parseAmount(this.value); if (isFinite(n) && n > 0) this.value = fmtInput(n); });
+
+  function resetForm() {
+    readToken++; state.reading = false; totalDirty = false; unitTouched = false;
+    $('form').reset(); syncFormCat(); resetDrop(); renderChrome();
+  }
+  function defaultPeriod() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
+
+  function startNew() {
+    if (state.formOpen && !state.editId) { closeForm(); return; }
+    showMsg(''); resetForm();
+    state.editId = null; state.formOpen = true;
+    $('in-cat').value = state.cat === 'all' ? 'gaz' : state.cat;
+    $('in-period').value = defaultPeriod();
+    syncFormCat(); resetDrop(); renderChrome();
+  }
+  function startEdit(b) {
+    showMsg(''); state.confirm = null; resetForm();
+    state.editId = b.id; state.formOpen = true;
+    $('in-cat').value = b.category;
+    $('in-period').value = b.period || defaultPeriod();
+    $('in-due').value = b.due || '';
+    $('in-amount').value = isFinite(Number(b.amount)) ? fmtInput(Number(b.amount)) : '';
+    $('in-provider').value = b.provider || '';
+    $('in-note').value = b.note || '';
+    if (b.unit === 'm3' || b.unit === 'kWh') { $('in-unit').value = b.unit; unitTouched = true; }
+    $('in-cons').value = Number(b.consumption) > 0 ? fmtPlain(Number(b.consumption)) : '';
+    $('in-bath').value = b.litersBath != null ? fmtPlain(Number(b.litersBath)) : '';
+    $('in-kitchen').value = b.litersKitchen != null ? fmtPlain(Number(b.litersKitchen)) : '';
+    $('in-total').value = b.litersTotal != null ? fmtPlain(Number(b.litersTotal)) : '';
+    if (b.litersTotal != null) totalDirty = true;
+    syncFormCat(); resetDrop(); renderList(); renderChrome();
+    var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    $('form').scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
+  }
+  function closeForm() { state.formOpen = false; state.editId = null; resetForm(); renderChrome(); }
+
+  $('toggle-form').addEventListener('click', startNew);
+  $('cancel').addEventListener('click', closeForm);
+
+  $('in-pdf').addEventListener('change', function () {
+    var f = this.files[0];
+    if (!f) { resetDrop(); return; }
+    showMsg('');
+    if (!isPdf(f)) { this.value = ''; resetDrop(); showMsg('Poți atașa doar fișiere PDF.'); return; }
+    $('drop').classList.add('has-file');
+    $('drop-title').textContent = f.name;
+    if (state.editId) { $('drop-sub').textContent = 'PDF-ul se înlocuiește când salvezi.'; setRead(''); return; }
+    $('drop-sub').textContent = 'Apasă ca să alegi alt fișier.';
+    readInvoice(f);
+  });
+
+  $('form').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    if (state.saving || state.reading || state.dbOk === false) return;
+    showMsg('');
+    var cat = $('in-cat').value;
+    var water = cat === 'intretinere';
+    var period = $('in-period').value;
+    var amount = parseAmount($('in-amount').value);
+    var due = $('in-due').value;
+    var file = water ? null : $('in-pdf').files[0];
+    var bath = parseLit($('in-bath').value), kit = parseLit($('in-kitchen').value), tot = parseLit($('in-total').value);
+    var cons = parseAmount($('in-cons').value);
+    if (!period || !(amount > 0)) { showMsg('Completează luna și o sumă mai mare ca zero.'); return; }
+    if (water && (!isFinite(bath) || !isFinite(kit))) { showMsg('Completează litrii pentru baie și pentru bucătărie (poate fi și 0).'); return; }
+    var hasCons = !water && isFinite(cons) && cons > 0;
+    var body = {
+      category: cat, period: period, amount: Math.round(amount * 100) / 100, due: due || null,
+      provider: $('in-provider').value.trim() || null, note: $('in-note').value.trim() || null,
+      consumption: hasCons ? Math.round(cons * 100) / 100 : null, unit: hasCons ? $('in-unit').value : null,
+      litersBath: water ? bath : null, litersKitchen: water ? kit : null,
+      litersTotal: water ? (isFinite(tot) ? tot : Math.round((bath + kit) * 100) / 100) : null
+    };
+    state.saving = true; renderChrome(); $('save').textContent = 'Se salvează…';
+    var up = null;
+    try {
+      if (file && assets) up = await assets.upload(file);
+      if (state.editId) {
+        var cur = state.bills.filter(function (b) { return b.id === state.editId; })[0];
+        if (up) { body.pdfId = up.id; body.pdfName = file.name; }
+        db.update(state.editId, body);
+        if (up && cur && cur.pdfId && cur.pdfId !== up.id) { try { await assets.delete(cur.pdfId); } catch (e2) {} }
+      } else {
+        body.paid = false; body.paidAt = null; body.pdfId = up ? up.id : null; body.pdfName = up ? file.name : null; body.createdAt = Date.now();
+        db.add(body);
+      }
+      state.year = period.slice(0, 4);
+      closeForm();
+      selectCat(state.cat === 'all' || state.cat === cat ? state.cat : cat);
+      render();
+    } catch (err) {
+      if (up) { try { await assets.delete(up.id); } catch (e3) {} }
+      showMsg(errText(err));
+    }
+    state.saving = false; $('save').textContent = 'Salvează'; renderChrome();
+  });
+
+  /* ---------- copie de siguranță ---------- */
+  $('export').addEventListener('click', function () {
+    var data = JSON.stringify({ app: 'facturi', version: 1, exportedAt: new Date().toISOString(), bills: state.bills }, null, 2);
+    var url = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
+    var a = h('a', { href: url, download: 'facturi-copie-' + today() + '.json' });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+  });
+
+  $('import').addEventListener('change', async function () {
+    var f = this.files[0]; this.value = '';
+    if (!f) return;
+    try {
+      var parsed = JSON.parse(await f.text());
+      var list = Array.isArray(parsed) ? parsed : parsed && parsed.bills;
+      if (!Array.isArray(list)) throw 0;
+      var keys = CATS.map(function (c) { return c.key; });
+      var byId = {}; state.bills.forEach(function (b) { byId[b.id] = b; });
+      var added = 0, updated = 0;
+      list.forEach(function (b) {
+        if (!b || typeof b !== 'object' || keys.indexOf(b.category) < 0 || !/^\d{4}-\d{2}$/.test(b.period) || !(Number(b.amount) > 0)) return;
+        var id = typeof b.id === 'string' && b.id ? b.id : newId();
+        var local = byId[id];
+        var x = Object.assign({}, b, { id: id, amount: Number(b.amount) });
+        x.pdfId = local ? local.pdfId || null : null;
+        x.pdfName = local ? local.pdfName || null : null;
+        if (local) updated++; else added++;
+        byId[id] = x;
+      });
+      if (!added && !updated) { showMsg('Fișierul nu conține facturi valide.'); return; }
+      commit(Object.keys(byId).map(function (k) { return byId[k]; }));
+      render();
+      showMsg('Copia a fost încărcată: ' + added + ' noi, ' + updated + ' actualizate.', true);
+    } catch (e) {
+      showMsg(e && e.code ? errText(e) : 'Fișierul nu e o copie validă a facturilor.');
+    }
+  });
+
+  function readHash() {
+    var k = location.hash.slice(1);
+    state.cat = CATS.some(function (c) { return c.key === k; }) ? k : 'all';
+  }
+  window.addEventListener('hashchange', function () { readHash(); state.confirm = null; renderFilters(); renderList(); });
+  window.addEventListener('storage', function (e) {
+    if (e.key !== KEY) return;
+    var b = loadBills(); if (b) { state.bills = sortBills(b); render(); }
+  });
+
+  async function init() {
+    readHash();
+    var bills = loadBills();
+    if (bills === null) { state.dbOk = false; }
+    else {
+      try { localStorage.setItem(KEY + '.test', '1'); localStorage.removeItem(KEY + '.test'); state.dbOk = true; }
+      catch (e) { state.dbOk = false; }
+      state.bills = sortBills(bills);
+    }
+    state.loaded = true;
+    render(); syncFormCat();
+    var idb = window.indexedDB ? await openIdb() : null;
+    assets = idb ? makeAssets(idb) : null;
+    resetDrop();
+    render();
+  }
+  init();
+})();
+</script>
+</body>
+</html>
